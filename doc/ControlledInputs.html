@@ -45,10 +45,6 @@ milliseconds) can be lost when the value is restored.</li>
 restore the cursor when it writes a different value to them. If
 <code>:on-change</code> changes the typed value of such an input, the cursor moves to
 the end. Typing with the value stored as-is works.</li>
-<li>When <code>:on-change</code> changes the value of a text input that is too narrow for
-its text, Chrome can leave the cursor and the last character just outside
-the visible area after Reagent writes the value
-(<a href="https://github.com/reagent-project/reagent/issues/595">#595</a>).</li>
 </ul>
 <h2 id="trying-it-out">Trying it out</h2>
 <p>The Reagent repository has a test page with a controlled input for each of
@@ -89,4 +85,4 @@ Reagent to create the input element:</p>
 <span class="hl-comment">;; When key changes, old component is unmounted and new one created, and the new component will use the new default-value</span>
 </code></pre>
 <p>(Similar workaround can be also used with DOM inputs)</p>
-</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ControlledInputs.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#async-state-updates">Async state updates</a></li><li class="toc-h2"><a href="#known-issues">Known issues</a></li><li class="toc-h2"><a href="#trying-it-out">Trying it out</a></li><li class="toc-h2"><a href="#js-libraries">JS libraries</a></li><li class="toc-h2"><a href="#react-native">React-native</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ControlledInputs.html"}</script><script src="js/main.js?297725" type="text/javascript"></script></body></html>
+</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ControlledInputs.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#async-state-updates">Async state updates</a></li><li class="toc-h2"><a href="#known-issues">Known issues</a></li><li class="toc-h2"><a href="#trying-it-out">Trying it out</a></li><li class="toc-h2"><a href="#js-libraries">JS libraries</a></li><li class="toc-h2"><a href="#react-native">React-native</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ControlledInputs.html"}</script><script src="js/main.js?4ff2c6" type="text/javascript"></script></body></html>
