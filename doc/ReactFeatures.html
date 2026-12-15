@@ -317,4 +317,55 @@ causes the <code>js/setTimeout</code> to be called twice, making the timer run d
 <p>If you want to follow React best-practices you can enable StrictMode in your
 application but you then need to be careful to see you trigger such
 side-effects using <code>useEffect</code> hook or similar methods.</p>
-</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ReactFeatures.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#fragments">Fragments</a></li><li class="toc-h2"><a href="#context">Context</a></li><li class="toc-h2"><a href="#error-boundaries">Error boundaries</a></li><li class="toc-h2"><a href="#function-components">Function components</a></li><li class="toc-h2"><a href="#hooks">Hooks</a></li><li class="toc-h3"><a href="#pre-10-workaround">Pre 1.0 workaround</a></li><li class="toc-h2"><a href="#portals">Portals</a></li><li class="toc-h2"><a href="#server-side-rendering-ssr">Server-Side Rendering (SSR)</a></li><li class="toc-h2"><a href="#hydrate">Hydrate</a></li><li class="toc-h2"><a href="#component-classes">Component classes</a></li><li class="toc-h2"><a href="#suspense">Suspense</a></li><li class="toc-h2"><a href="#dangerouslysetinnerhtml">DangerouslySetInnerHTML</a></li><li class="toc-h2"><a href="#strictmode">StrictMode</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ReactFeatures.html"}</script><script src="js/main.js?5b39e9" type="text/javascript"></script></body></html>
+<h2 id="activity"><a href="https://react.dev/reference/react/Activity">Activity</a></h2>
+<p>(React 19.2+)</p>
+<p><code>&lt;Activity mode=&quot;hidden&quot;&gt;</code> hides its children but keeps their state, and
+shows them again with <code>mode=&quot;visible&quot;</code>:</p>
+<pre class="hl"><code><span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">tabs</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">let</span> <span class="hl-p2">[</span>tab <span class="hl-p0">(</span><span class="hl-builtin">r/atom</span> <span class="hl-keyword">:a</span><span class="hl-p0">)</span><span class="hl-p2">]</span>
+    <span class="hl-p2">(</span><span class="hl-builtin">fn</span> <span class="hl-p0">[</span><span class="hl-p0">]</span>
+      <span class="hl-p0">[</span><span class="hl-keyword">:div</span>
+       <span class="hl-p1">[</span><span class="hl-keyword">:button</span> <span class="hl-p2">{</span><span class="hl-keyword">:on-click</span> <span class="hl-p0">#(</span><span class="hl-builtin">reset!</span> tab <span class="hl-keyword">:a</span><span class="hl-p0">)</span><span class="hl-p2">}</span> <span class="hl-string">&quot;A&quot;</span><span class="hl-p1">]</span>
+       <span class="hl-p1">[</span><span class="hl-keyword">:button</span> <span class="hl-p2">{</span><span class="hl-keyword">:on-click</span> <span class="hl-p0">#(</span><span class="hl-builtin">reset!</span> tab <span class="hl-keyword">:b</span><span class="hl-p0">)</span><span class="hl-p2">}</span> <span class="hl-string">&quot;B&quot;</span><span class="hl-p1">]</span>
+       <span class="hl-p1">[</span><span class="hl-keyword">:&gt;</span> <span class="hl-builtin">react/Activity</span> <span class="hl-p2">{</span><span class="hl-keyword">:mode</span> <span class="hl-p0">(</span><span class="hl-builtin">if</span> <span class="hl-p1">(</span><span class="hl-builtin">=</span> <span class="hl-keyword">:a</span> @tab<span class="hl-p1">)</span> <span class="hl-string">&quot;visible&quot;</span> <span class="hl-string">&quot;hidden&quot;</span><span class="hl-p0">)</span><span class="hl-p2">}</span>
+        <span class="hl-p2">[</span>tab-a<span class="hl-p2">]</span><span class="hl-p1">]</span>
+       <span class="hl-p1">[</span><span class="hl-keyword">:&gt;</span> <span class="hl-builtin">react/Activity</span> <span class="hl-p2">{</span><span class="hl-keyword">:mode</span> <span class="hl-p0">(</span><span class="hl-builtin">if</span> <span class="hl-p1">(</span><span class="hl-builtin">=</span> <span class="hl-keyword">:b</span> @tab<span class="hl-p1">)</span> <span class="hl-string">&quot;visible&quot;</span> <span class="hl-string">&quot;hidden&quot;</span><span class="hl-p0">)</span><span class="hl-p2">}</span>
+        <span class="hl-p2">[</span>tab-b<span class="hl-p2">]</span><span class="hl-p1">]</span><span class="hl-p0">]</span><span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+</code></pre>
+<p>React runs the effect cleanups of hidden components, as if they were
+unmounted, and runs the effects again when they are shown. Reagent
+components follow the same pattern:</p>
+<ul>
+<li>A hidden component doesn't watch ratoms, so ratom changes don't re-render
+it. When it is shown again, it re-renders with the current ratom values.</li>
+<li>Component state is kept: form-2 setup and <code>r/create-class</code>
+<code>:get-initial-state</code> don't run again, so ratoms created there (and
+<code>r/state</code>, <code>useState</code>) keep their values.</li>
+<li><code>with-let</code> values are not kept. <code>finally</code> runs when hidden, and the
+bindings are evaluated again when shown, so a ratom created in the bindings
+starts again from its initial value. If the component re-renders while
+hidden (e.g. its parameters change), each render evaluates the bindings and
+runs <code>finally</code> right away, like a render outside a reactive context.</li>
+<li><code>:component-will-unmount</code> runs when hidden and <code>:component-did-mount</code> when
+shown again, like React class components.</li>
+</ul>
+<p>For local state that should survive hiding, create the ratom in a form-2
+component instead of <code>with-let</code>:</p>
+<pre class="hl"><code><span class="hl-comment">;; open? keeps its value when the Activity is hidden and shown again.</span>
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">panel</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">let</span> <span class="hl-p2">[</span>open? <span class="hl-p0">(</span><span class="hl-builtin">r/atom</span> <span class="hl-builtin">false</span><span class="hl-p0">)</span><span class="hl-p2">]</span>
+    <span class="hl-p2">(</span><span class="hl-builtin">fn</span> <span class="hl-p0">[</span><span class="hl-p0">]</span>
+      <span class="hl-p0">[</span><span class="hl-keyword">:div</span>
+       <span class="hl-p1">[</span><span class="hl-keyword">:button</span> <span class="hl-p2">{</span><span class="hl-keyword">:on-click</span> <span class="hl-p0">#(</span><span class="hl-builtin">swap!</span> open? <span class="hl-builtin">not</span><span class="hl-p0">)</span><span class="hl-p2">}</span> <span class="hl-string">&quot;Toggle&quot;</span><span class="hl-p1">]</span>
+       <span class="hl-p1">(</span><span class="hl-builtin">when</span> @open? <span class="hl-p2">[</span><span class="hl-keyword">:p</span> <span class="hl-string">&quot;Details&quot;</span><span class="hl-p2">]</span><span class="hl-p1">)</span><span class="hl-p0">]</span><span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-comment">;; open? is back to false after the Activity is hidden and shown again.</span>
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">panel-with-let</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">r/with-let</span> <span class="hl-p2">[</span>open? <span class="hl-p0">(</span><span class="hl-builtin">r/atom</span> <span class="hl-builtin">false</span><span class="hl-p0">)</span><span class="hl-p2">]</span>
+    <span class="hl-p2">[</span><span class="hl-keyword">:div</span>
+     <span class="hl-p0">[</span><span class="hl-keyword">:button</span> <span class="hl-p1">{</span><span class="hl-keyword">:on-click</span> <span class="hl-p2">#(</span><span class="hl-builtin">swap!</span> open? <span class="hl-builtin">not</span><span class="hl-p2">)</span><span class="hl-p1">}</span> <span class="hl-string">&quot;Toggle&quot;</span><span class="hl-p0">]</span>
+     <span class="hl-p0">(</span><span class="hl-builtin">when</span> @open? <span class="hl-p1">[</span><span class="hl-keyword">:p</span> <span class="hl-string">&quot;Details&quot;</span><span class="hl-p1">]</span><span class="hl-p0">)</span><span class="hl-p2">]</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+</code></pre>
+<p>In Reagent 2.0.1 and older, components stopped updating from ratom changes
+after their <code>Activity</code> was hidden and shown again.</p>
+</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ReactFeatures.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#fragments">Fragments</a></li><li class="toc-h2"><a href="#context">Context</a></li><li class="toc-h2"><a href="#error-boundaries">Error boundaries</a></li><li class="toc-h2"><a href="#function-components">Function components</a></li><li class="toc-h2"><a href="#hooks">Hooks</a></li><li class="toc-h3"><a href="#pre-10-workaround">Pre 1.0 workaround</a></li><li class="toc-h2"><a href="#portals">Portals</a></li><li class="toc-h2"><a href="#server-side-rendering-ssr">Server-Side Rendering (SSR)</a></li><li class="toc-h2"><a href="#hydrate">Hydrate</a></li><li class="toc-h2"><a href="#component-classes">Component classes</a></li><li class="toc-h2"><a href="#suspense">Suspense</a></li><li class="toc-h2"><a href="#dangerouslysetinnerhtml">DangerouslySetInnerHTML</a></li><li class="toc-h2"><a href="#strictmode">StrictMode</a></li><li class="toc-h2"><a href="#activity">Activity</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ReactFeatures.html"}</script><script src="js/main.js?5f75ef" type="text/javascript"></script></body></html>
