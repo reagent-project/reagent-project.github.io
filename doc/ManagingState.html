@@ -326,6 +326,52 @@ where the sequence happens to be realized. Don't rely on it.</li>
 child directly, because Reagent would read it as a Hiccup form. Use <code>into</code> to
 add the elements to the parent, as above.</p>
 <p>The same applies to the functions given to <code>track</code> and <code>reaction</code>.</p>
+<h3 id="derefs-in-render-props-functions-react-calls-later">Derefs in render props (functions React calls later)</h3>
+<p>Some React components take a function that they call to render part of their
+content, a &quot;render prop&quot;. The child function of a Context <code>Consumer</code> is a
+common example:</p>
+<pre class="hl"><code><span class="hl-p0">(</span><span class="hl-builtin">def</span> <span class="hl-def">state</span> <span class="hl-p1">(</span><span class="hl-builtin">r/atom</span> <span class="hl-string">&quot;initial&quot;</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-comment">;; Doesn't update when state changes</span>
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">show-state</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">[</span><span class="hl-keyword">:&gt;</span> Consumer <span class="hl-p2">{</span><span class="hl-p2">}</span>
+   <span class="hl-p2">(</span><span class="hl-builtin">fn</span> <span class="hl-p0">[</span>v<span class="hl-p0">]</span>
+     <span class="hl-p0">(</span><span class="hl-builtin">r/as-element</span> <span class="hl-p1">[</span><span class="hl-keyword">:div</span> v <span class="hl-string">&quot; &quot;</span> @state<span class="hl-p1">]</span><span class="hl-p0">)</span><span class="hl-p2">)</span><span class="hl-p1">]</span><span class="hl-p0">)</span>
+</code></pre>
+<p>React calls the function later, while rendering <code>Consumer</code>, after the
+<code>show-state</code> render function has already returned. The deref isn't inside any
+component's reactive context, so it isn't recorded: neither <code>show-state</code> nor
+the <code>div</code> re-renders when <code>state</code> changes. This applies to any function given
+to a React component that it calls to render something, whatever the prop is
+called (<code>:children</code>, <code>:render</code>, <code>:renderItem</code>...).</p>
+<p>Fix it by making sure the deref runs in some Reagent component's render
+function:</p>
+<pre class="hl"><code><span class="hl-comment">;; 1. Deref in the render function, before the render prop is created</span>
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">show-state</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">let</span> <span class="hl-p2">[</span>s @state<span class="hl-p2">]</span>
+    <span class="hl-p2">[</span><span class="hl-keyword">:&gt;</span> Consumer <span class="hl-p0">{</span><span class="hl-p0">}</span>
+     <span class="hl-p0">(</span><span class="hl-builtin">fn</span> <span class="hl-p1">[</span>v<span class="hl-p1">]</span>
+       <span class="hl-p1">(</span><span class="hl-builtin">r/as-element</span> <span class="hl-p2">[</span><span class="hl-keyword">:div</span> v <span class="hl-string">&quot; &quot;</span> s<span class="hl-p2">]</span><span class="hl-p1">)</span><span class="hl-p0">)</span><span class="hl-p2">]</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-comment">;; 2. Render a Reagent component from the render prop, and deref there.</span>
+<span class="hl-comment">;;    The component has its own reactive context, and only it re-renders</span>
+<span class="hl-comment">;;    when state changes.</span>
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">state-view</span> <span class="hl-p1">[</span>v<span class="hl-p1">]</span>
+  <span class="hl-p1">[</span><span class="hl-keyword">:div</span> v <span class="hl-string">&quot; &quot;</span> @state<span class="hl-p1">]</span><span class="hl-p0">)</span>
+
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">show-state</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">[</span><span class="hl-keyword">:&gt;</span> Consumer <span class="hl-p2">{</span><span class="hl-p2">}</span>
+   <span class="hl-p2">(</span><span class="hl-builtin">fn</span> <span class="hl-p0">[</span>v<span class="hl-p0">]</span>
+     <span class="hl-p0">(</span><span class="hl-builtin">r/as-element</span> <span class="hl-p1">[</span>state-view v<span class="hl-p1">]</span><span class="hl-p0">)</span><span class="hl-p2">)</span><span class="hl-p1">]</span><span class="hl-p0">)</span>
+</code></pre>
+<p>For Context specifically, the <code>useContext</code> hook avoids the render prop
+altogether (see <a href="doc/ReactFeatures.html#context">Context</a>):</p>
+<pre class="hl"><code><span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">show-state</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">let</span> <span class="hl-p2">[</span>v <span class="hl-p0">(</span><span class="hl-builtin">react/useContext</span> my-context<span class="hl-p0">)</span><span class="hl-p2">]</span>
+    <span class="hl-p2">[</span><span class="hl-keyword">:div</span> v <span class="hl-string">&quot; &quot;</span> @state<span class="hl-p2">]</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-comment">;; Use with [:f&gt; show-state], or with the function components compiler</span>
+</code></pre>
 <h3 id="conditional-derefs-in-reactions">Conditional derefs in reactions</h3>
 <p>A reaction (or track) only depends on what it dereferenced the last time it
 ran. A ratom or reaction that is dereferenced only in some branch becomes a
@@ -373,4 +419,4 @@ the settled values.</p>
 The trade-off is an extra dependency: <code>z</code> is also re-run when <code>b</code> changes while
 the condition is false and <code>b</code> isn't needed. Usually that is cheap, but keep it
 in mind if the reaction is expensive or <code>b</code> changes often.</p>
-</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ManagingState.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#intro-to-atoms">Intro to atoms</a></li><li class="toc-h3"><a href="#mutating-a-ratom">Mutating a ratom</a></li><li class="toc-h3"><a href="#dereferencing-a-ratom">Dereferencing a ratom</a></li><li class="toc-h3"><a href="#the-effect-of-dereferencing-a-ratom">The effect of dereferencing a ratom</a></li><li class="toc-h3"><a href="#rswap">rswap!</a></li><li class="toc-h2"><a href="#cursors">Cursors</a></li><li class="toc-h3"><a href="#cursors-are-lazy-add-watch-on-a-cursor">Cursors are lazy: add-watch on a cursor</a></li><li class="toc-h3"><a href="#more-general-cursors">More general cursors</a></li><li class="toc-h2"><a href="#reactions">Reactions</a></li><li class="toc-h2"><a href="#the-track-function">The track function</a></li><li class="toc-h3"><a href="#the-track-function">The track! function</a></li><li class="toc-h2"><a href="#caveats-of-reactive-derefs">Caveats of reactive derefs</a></li><li class="toc-h3"><a href="#derefs-inside-lazy-sequences">Derefs inside lazy sequences</a></li><li class="toc-h3"><a href="#conditional-derefs-in-reactions">Conditional derefs in reactions</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ManagingState.html"}</script><script src="js/main.js?d60b52" type="text/javascript"></script></body></html>
+</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ManagingState.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#intro-to-atoms">Intro to atoms</a></li><li class="toc-h3"><a href="#mutating-a-ratom">Mutating a ratom</a></li><li class="toc-h3"><a href="#dereferencing-a-ratom">Dereferencing a ratom</a></li><li class="toc-h3"><a href="#the-effect-of-dereferencing-a-ratom">The effect of dereferencing a ratom</a></li><li class="toc-h3"><a href="#rswap">rswap!</a></li><li class="toc-h2"><a href="#cursors">Cursors</a></li><li class="toc-h3"><a href="#cursors-are-lazy-add-watch-on-a-cursor">Cursors are lazy: add-watch on a cursor</a></li><li class="toc-h3"><a href="#more-general-cursors">More general cursors</a></li><li class="toc-h2"><a href="#reactions">Reactions</a></li><li class="toc-h2"><a href="#the-track-function">The track function</a></li><li class="toc-h3"><a href="#the-track-function">The track! function</a></li><li class="toc-h2"><a href="#caveats-of-reactive-derefs">Caveats of reactive derefs</a></li><li class="toc-h3"><a href="#derefs-inside-lazy-sequences">Derefs inside lazy sequences</a></li><li class="toc-h3"><a href="#derefs-in-render-props-functions-react-calls-later">Derefs in render props (functions React calls later)</a></li><li class="toc-h3"><a href="#conditional-derefs-in-reactions">Conditional derefs in reactions</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ManagingState.html"}</script><script src="js/main.js?8627f1" type="text/javascript"></script></body></html>
