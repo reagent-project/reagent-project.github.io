@@ -237,13 +237,45 @@ as properties into the React function component.</p>
 <code>r/as-element</code> to provide the fallback element. This will be enough when
 you just need to provide fallbacks for some components from JS libs
 which use suspending.</p>
-<p>In React 19 suspending a component should be easy with <code>React.use</code> function.</p>
-<p>In React 18 you need to throw an Promise to suspend a component (seems like
-this isn't recommended by React docs though). You need to take some care
-to now throw multiple times(?) and always return the same Promise object
-when the loading in in progress(?). When promise is resolved, the component
-is re-rendered automatically, so the result doesn't need to be stored
-in a RAtom (or state hook.)</p>
+<p>In React 19, a component suspends with <code>React.use</code>: it takes a Promise, and
+returns its value once it has resolved. Until then, React shows the nearest
+Suspense fallback, and if the Promise is rejected, the nearest error
+boundary. <code>React.use</code> can only be called in function components, e.g.
+components defined with <code>r/defc</code>.</p>
+<p>The Promise must stay the same between renders: a new Promise created during
+render would suspend again on every render. One way is to keep it in a ratom,
+and replace it when other data should be shown:</p>
+<pre class="hl"><code><span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">fetch-user</span> <span class="hl-p1">[</span>id<span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">-&gt;</span> <span class="hl-p2">(</span><span class="hl-builtin">js/fetch</span> <span class="hl-p0">(</span><span class="hl-builtin">str</span> <span class="hl-string">&quot;/api/users/&quot;</span> id<span class="hl-p0">)</span><span class="hl-p2">)</span>
+      <span class="hl-p2">(</span>.then <span class="hl-p0">(</span><span class="hl-builtin">fn</span> <span class="hl-p1">[</span>res<span class="hl-p1">]</span> <span class="hl-p1">(</span>.json res<span class="hl-p1">)</span><span class="hl-p0">)</span><span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-p0">(</span><span class="hl-builtin">defonce</span> <span class="hl-def">user</span> <span class="hl-p1">(</span><span class="hl-builtin">r/atom</span> <span class="hl-p2">(</span>fetch-user <span class="hl-number">1</span><span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span> <span class="hl-comment">; Promise for the shown user</span>
+
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">show-user!</span> <span class="hl-p1">[</span>id<span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">reset!</span> user <span class="hl-p2">(</span>fetch-user id<span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-p0">(</span><span class="hl-builtin">r/defc</span> user-view <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">let</span> <span class="hl-p2">[</span>data <span class="hl-p0">(</span><span class="hl-builtin">react/use</span> <span class="hl-p1">(</span><span class="hl-builtin">hooks/use-deferred-value</span> @user<span class="hl-p1">)</span><span class="hl-p0">)</span><span class="hl-p2">]</span>
+    <span class="hl-p2">[</span><span class="hl-keyword">:p</span> <span class="hl-p0">(</span>.-name data<span class="hl-p0">)</span><span class="hl-p2">]</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">user-page</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">[</span><span class="hl-keyword">:&lt;&gt;</span>
+   <span class="hl-p2">[</span><span class="hl-keyword">:button</span> <span class="hl-p0">{</span><span class="hl-keyword">:on-click</span> <span class="hl-p1">#(</span>show-user! <span class="hl-number">2</span><span class="hl-p1">)</span><span class="hl-p0">}</span> <span class="hl-string">&quot;Next user&quot;</span><span class="hl-p2">]</span>
+   <span class="hl-p2">[</span><span class="hl-keyword">:&gt;</span> <span class="hl-builtin">react/Suspense</span> <span class="hl-p0">{</span><span class="hl-keyword">:fallback</span> <span class="hl-p1">(</span><span class="hl-builtin">r/as-element</span> <span class="hl-p2">[</span><span class="hl-keyword">:p</span> <span class="hl-string">&quot;Loading...&quot;</span><span class="hl-p2">]</span><span class="hl-p1">)</span><span class="hl-p0">}</span>
+    <span class="hl-p0">[</span>user-view<span class="hl-p0">]</span><span class="hl-p2">]</span><span class="hl-p1">]</span><span class="hl-p0">)</span>
+</code></pre>
+<p>The component always uses the newest Promise, so a response to an earlier
+request arriving late is ignored. To create the Promise automatically when
+other ratoms change, see <a href="doc/ManagingState.html#the-track-function-1"><code>track!</code></a> and
+<a href="doc/ManagingState.html#asynchronous-data">Asynchronous data</a>. Ratom changes aren't React transitions,
+so without <code>hooks/use-deferred-value</code> (<code>reagent.hooks</code>, React
+<code>useDeferredValue</code>) a new Promise would suspend the component
+again and replace the shown user with the fallback. With it, React keeps
+showing the previous user until the new one has loaded.</p>
+<p>In React 18 there is no <code>React.use</code>, and a component suspends by throwing a
+Promise (not recommended by React docs). It needs to throw the same Promise
+object while loading is in progress. When the Promise resolves, the
+component is re-rendered automatically:</p>
 <pre class="hl"><code><span class="hl-p0">(</span><span class="hl-builtin">def</span> <span class="hl-def">data</span> #js <span class="hl-p1">{</span><span class="hl-keyword">:current</span> <span class="hl-builtin">nil</span><span class="hl-p1">}</span><span class="hl-p0">)</span>
 
 <span class="hl-p0">(</span><span class="hl-builtin">def</span> <span class="hl-def">slow-data-request</span> <span class="hl-p1">(</span><span class="hl-builtin">js/Promise.</span> <span class="hl-p2">(</span><span class="hl-builtin">fn</span> <span class="hl-p0">[</span>resolve _reject<span class="hl-p0">]</span>
@@ -254,8 +286,6 @@ in a RAtom (or state hook.)</p>
 
 <span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">slow-component</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
   <span class="hl-p1">(</span><span class="hl-builtin">when</span> <span class="hl-p2">(</span><span class="hl-builtin">nil?</span> <span class="hl-p0">(</span>.-current data<span class="hl-p0">)</span><span class="hl-p2">)</span>
-    <span class="hl-comment">;; React 18, in 19 react/use replaces throwing Promises to suspend</span>
-    <span class="hl-comment">;; a component.</span>
     <span class="hl-p2">(</span>throw slow-data-request<span class="hl-p2">)</span><span class="hl-p1">)</span>
   <span class="hl-p1">[</span><span class="hl-keyword">:div</span> <span class="hl-p2">(</span>.-current data<span class="hl-p2">)</span><span class="hl-p1">]</span><span class="hl-p0">)</span>
 
@@ -287,4 +317,4 @@ causes the <code>js/setTimeout</code> to be called twice, making the timer run d
 <p>If you want to follow React best-practices you can enable StrictMode in your
 application but you then need to be careful to see you trigger such
 side-effects using <code>useEffect</code> hook or similar methods.</p>
-</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ReactFeatures.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#fragments">Fragments</a></li><li class="toc-h2"><a href="#context">Context</a></li><li class="toc-h2"><a href="#error-boundaries">Error boundaries</a></li><li class="toc-h2"><a href="#function-components">Function components</a></li><li class="toc-h2"><a href="#hooks">Hooks</a></li><li class="toc-h3"><a href="#pre-10-workaround">Pre 1.0 workaround</a></li><li class="toc-h2"><a href="#portals">Portals</a></li><li class="toc-h2"><a href="#server-side-rendering-ssr">Server-Side Rendering (SSR)</a></li><li class="toc-h2"><a href="#hydrate">Hydrate</a></li><li class="toc-h2"><a href="#component-classes">Component classes</a></li><li class="toc-h2"><a href="#suspense">Suspense</a></li><li class="toc-h2"><a href="#dangerouslysetinnerhtml">DangerouslySetInnerHTML</a></li><li class="toc-h2"><a href="#strictmode">StrictMode</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ReactFeatures.html"}</script><script src="js/main.js?2b70eb" type="text/javascript"></script></body></html>
+</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ReactFeatures.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#fragments">Fragments</a></li><li class="toc-h2"><a href="#context">Context</a></li><li class="toc-h2"><a href="#error-boundaries">Error boundaries</a></li><li class="toc-h2"><a href="#function-components">Function components</a></li><li class="toc-h2"><a href="#hooks">Hooks</a></li><li class="toc-h3"><a href="#pre-10-workaround">Pre 1.0 workaround</a></li><li class="toc-h2"><a href="#portals">Portals</a></li><li class="toc-h2"><a href="#server-side-rendering-ssr">Server-Side Rendering (SSR)</a></li><li class="toc-h2"><a href="#hydrate">Hydrate</a></li><li class="toc-h2"><a href="#component-classes">Component classes</a></li><li class="toc-h2"><a href="#suspense">Suspense</a></li><li class="toc-h2"><a href="#dangerouslysetinnerhtml">DangerouslySetInnerHTML</a></li><li class="toc-h2"><a href="#strictmode">StrictMode</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ReactFeatures.html"}</script><script src="js/main.js?c79162" type="text/javascript"></script></body></html>

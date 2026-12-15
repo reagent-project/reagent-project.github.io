@@ -281,6 +281,64 @@ using plain <code>make-reaction</code>:</p>
 <span class="hl-p0">(</span><span class="hl-builtin">r/dispose!</span> total-watcher<span class="hl-p0">)</span>
 </code></pre>
 <p><code>track!</code> and <code>@(r/track total)</code> in components share the same cached computation, so <code>total</code> runs only once per change. Watches are called when Reagent processes queued updates (on the next animation frame, or on <code>r/flush</code>), so several changes before that are seen as one.</p>
+<h2 id="asynchronous-data">Asynchronous data</h2>
+<p>Reactions and tracks compute their value synchronously, from the atoms they
+dereference, when they run. There is no way for a reaction to provide its
+value later, e.g. when a <code>fetch</code> resolves. Instead, start the asynchronous
+work somewhere else, and store the result in an atom that reactions and
+components read. Keep the loading and error states in the same atom, so the
+UI can show them.</p>
+<h3 id="re-frame">re-frame</h3>
+<p>For application state, <a href="https://day8.github.io/re-frame/">re-frame</a> is the
+usual answer: an event handler (<code>reg-event-fx</code>) starts the request with an
+effect, e.g. <code>:http-xhrio</code> from
+<a href="https://github.com/day8/re-frame-http-fx">re-frame-http-fx</a>, and the success
+and failure events store the result, or the error, in <code>app-db</code>. Components
+read it through subscriptions. Route changes can dispatch the event that
+loads the data for the new route.</p>
+<h3 id="with-plain-reagent-atoms">With plain Reagent atoms</h3>
+<p>Without re-frame, <code>track!</code> can start the request whenever its inputs change:</p>
+<pre class="hl"><code><span class="hl-p0">(</span><span class="hl-builtin">defonce</span> <span class="hl-def">user-id</span> <span class="hl-p1">(</span><span class="hl-builtin">r/atom</span> <span class="hl-number">1</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+<span class="hl-p0">(</span><span class="hl-builtin">defonce</span> <span class="hl-def">user</span> <span class="hl-p1">(</span><span class="hl-builtin">r/atom</span> <span class="hl-p2">{</span><span class="hl-keyword">:status</span> <span class="hl-keyword">:loading</span><span class="hl-p2">}</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">load-user!</span> <span class="hl-p1">[</span>id<span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">swap!</span> user <span class="hl-builtin">assoc</span> <span class="hl-keyword">:status</span> <span class="hl-keyword">:loading</span><span class="hl-p1">)</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">-&gt;</span> <span class="hl-p2">(</span><span class="hl-builtin">js/fetch</span> <span class="hl-p0">(</span><span class="hl-builtin">str</span> <span class="hl-string">&quot;/api/users/&quot;</span> id<span class="hl-p0">)</span><span class="hl-p2">)</span>
+      <span class="hl-p2">(</span>.then <span class="hl-p0">#(</span>.json <span class="hl-builtin">%</span><span class="hl-p0">)</span><span class="hl-p2">)</span>
+      <span class="hl-p2">(</span>.then <span class="hl-p0">(</span><span class="hl-builtin">fn</span> <span class="hl-p1">[</span>data<span class="hl-p1">]</span>
+               <span class="hl-comment">;; Ignore the response if user-id changed while loading</span>
+               <span class="hl-p1">(</span><span class="hl-builtin">when</span> <span class="hl-p2">(</span><span class="hl-builtin">=</span> id @user-id<span class="hl-p2">)</span>
+                 <span class="hl-p2">(</span><span class="hl-builtin">reset!</span> user <span class="hl-p0">{</span><span class="hl-keyword">:status</span> <span class="hl-keyword">:ok</span> <span class="hl-keyword">:value</span> data<span class="hl-p0">}</span><span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span><span class="hl-p2">)</span>
+      <span class="hl-p2">(</span>.catch <span class="hl-p0">(</span><span class="hl-builtin">fn</span> <span class="hl-p1">[</span>e<span class="hl-p1">]</span>
+                <span class="hl-p1">(</span><span class="hl-builtin">when</span> <span class="hl-p2">(</span><span class="hl-builtin">=</span> id @user-id<span class="hl-p2">)</span>
+                  <span class="hl-p2">(</span><span class="hl-builtin">reset!</span> user <span class="hl-p0">{</span><span class="hl-keyword">:status</span> <span class="hl-keyword">:error</span> <span class="hl-keyword">:error</span> e<span class="hl-p0">}</span><span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span><span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-comment">;; Calls load-user! now, and again whenever user-id changes,</span>
+<span class="hl-comment">;; until stopped with (r/dispose! user-loader).</span>
+<span class="hl-p0">(</span><span class="hl-builtin">defonce</span> <span class="hl-def">user-loader</span> <span class="hl-p1">(</span><span class="hl-builtin">r/track!</span> <span class="hl-p2">#(</span>load-user! @user-id<span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+
+<span class="hl-p0">(</span><span class="hl-builtin">defn</span> <span class="hl-def">user-view</span> <span class="hl-p1">[</span><span class="hl-p1">]</span>
+  <span class="hl-p1">(</span><span class="hl-builtin">let</span> <span class="hl-p2">[</span><span class="hl-p0">{</span><span class="hl-keyword">:keys</span> <span class="hl-p1">[</span>status value error<span class="hl-p1">]</span><span class="hl-p0">}</span> @user<span class="hl-p2">]</span>
+    <span class="hl-p2">(</span><span class="hl-builtin">case</span> status
+      <span class="hl-keyword">:loading</span> <span class="hl-p0">[</span><span class="hl-keyword">:p</span> <span class="hl-string">&quot;Loading...&quot;</span><span class="hl-p0">]</span>
+      <span class="hl-keyword">:error</span> <span class="hl-p0">[</span><span class="hl-keyword">:p</span> <span class="hl-string">&quot;Failed: &quot;</span> <span class="hl-p1">(</span><span class="hl-builtin">str</span> error<span class="hl-p1">)</span><span class="hl-p0">]</span>
+      <span class="hl-keyword">:ok</span> <span class="hl-p0">[</span><span class="hl-keyword">:p</span> <span class="hl-p1">(</span>.-name value<span class="hl-p1">)</span><span class="hl-p0">]</span><span class="hl-p2">)</span><span class="hl-p1">)</span><span class="hl-p0">)</span>
+</code></pre>
+<p>Only the dereferences that happen while the <code>track!</code> function runs are
+recorded: <code>@user-id</code> in <code>load-user!</code> before the request starts makes the
+loader depend on <code>user-id</code>, while the <code>@user-id</code> in the callbacks runs later
+and only reads the current value. That check drops responses that arrive
+after <code>user-id</code> has already changed. To also cancel the earlier request, pass
+an <code>AbortController</code> signal to <code>fetch</code>.</p>
+<p>Use <code>track!</code>, which runs eagerly, rather than starting the request in a
+<code>reaction</code> or <code>track</code>: those are lazy, and dereferencing one outside a
+component or another reaction can run the function, and start the request,
+again.</p>
+<h3 id="in-components">In components</h3>
+<p>For data that belongs to a single component, use React: an effect hook
+(<code>useEffect</code>) in a <a href="doc/ReactFeatures.html#function-components">function component</a>
+that starts the request and stores the result in a local ratom or state hook,
+or, in React 19, <code>React.use</code> with <a href="doc/ReactFeatures.html#suspense">Suspense</a>.</p>
 <h2 id="caveats-of-reactive-derefs">Caveats of reactive derefs</h2>
 <p>Components, reactions and tracks find their dependencies by recording which
 ratoms (and cursors, reactions, tracks) are dereferenced while their function
@@ -436,4 +494,4 @@ the settled values.</p>
 The trade-off is an extra dependency: <code>z</code> is also re-run when <code>b</code> changes while
 the condition is false and <code>b</code> isn't needed. Usually that is cheap, but keep it
 in mind if the reaction is expensive or <code>b</code> changes often.</p>
-</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ManagingState.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#intro-to-atoms">Intro to atoms</a></li><li class="toc-h3"><a href="#mutating-a-ratom">Mutating a ratom</a></li><li class="toc-h3"><a href="#dereferencing-a-ratom">Dereferencing a ratom</a></li><li class="toc-h3"><a href="#the-effect-of-dereferencing-a-ratom">The effect of dereferencing a ratom</a></li><li class="toc-h3"><a href="#rswap">rswap!</a></li><li class="toc-h2"><a href="#cursors">Cursors</a></li><li class="toc-h3"><a href="#cursors-are-lazy-add-watch-on-a-cursor">Cursors are lazy: add-watch on a cursor</a></li><li class="toc-h3"><a href="#more-general-cursors">More general cursors</a></li><li class="toc-h2"><a href="#reactions">Reactions</a></li><li class="toc-h2"><a href="#the-track-function">The track function</a></li><li class="toc-h3"><a href="#the-track-function">The track! function</a></li><li class="toc-h3"><a href="#watching-a-tracked-value">Watching a tracked value</a></li><li class="toc-h2"><a href="#caveats-of-reactive-derefs">Caveats of reactive derefs</a></li><li class="toc-h3"><a href="#derefs-inside-lazy-sequences">Derefs inside lazy sequences</a></li><li class="toc-h3"><a href="#derefs-in-render-props-functions-react-calls-later">Derefs in render props (functions React calls later)</a></li><li class="toc-h3"><a href="#conditional-derefs-in-reactions">Conditional derefs in reactions</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ManagingState.html"}</script><script src="js/main.js?2b70eb" type="text/javascript"></script></body></html>
+</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ManagingState.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#intro-to-atoms">Intro to atoms</a></li><li class="toc-h3"><a href="#mutating-a-ratom">Mutating a ratom</a></li><li class="toc-h3"><a href="#dereferencing-a-ratom">Dereferencing a ratom</a></li><li class="toc-h3"><a href="#the-effect-of-dereferencing-a-ratom">The effect of dereferencing a ratom</a></li><li class="toc-h3"><a href="#rswap">rswap!</a></li><li class="toc-h2"><a href="#cursors">Cursors</a></li><li class="toc-h3"><a href="#cursors-are-lazy-add-watch-on-a-cursor">Cursors are lazy: add-watch on a cursor</a></li><li class="toc-h3"><a href="#more-general-cursors">More general cursors</a></li><li class="toc-h2"><a href="#reactions">Reactions</a></li><li class="toc-h2"><a href="#the-track-function">The track function</a></li><li class="toc-h3"><a href="#the-track-function">The track! function</a></li><li class="toc-h3"><a href="#watching-a-tracked-value">Watching a tracked value</a></li><li class="toc-h2"><a href="#asynchronous-data">Asynchronous data</a></li><li class="toc-h3"><a href="#re-frame">re-frame</a></li><li class="toc-h3"><a href="#with-plain-reagent-atoms">With plain Reagent atoms</a></li><li class="toc-h3"><a href="#in-components">In components</a></li><li class="toc-h2"><a href="#caveats-of-reactive-derefs">Caveats of reactive derefs</a></li><li class="toc-h3"><a href="#derefs-inside-lazy-sequences">Derefs inside lazy sequences</a></li><li class="toc-h3"><a href="#derefs-in-render-props-functions-react-calls-later">Derefs in render props (functions React calls later)</a></li><li class="toc-h3"><a href="#conditional-derefs-in-reactions">Conditional derefs in reactions</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ManagingState.html"}</script><script src="js/main.js?c79162" type="text/javascript"></script></body></html>
