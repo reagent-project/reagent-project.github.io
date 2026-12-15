@@ -131,8 +131,16 @@ The functions works like other components (defined using regular defn) when
 used inside hiccup elements (`[component]`), but it can't be used like a regular
 function. The created function is a React JS function component, i.e., it
 takes single js-props argument, and the function body is already wrapped to
-use Reagent implementation to work with Ratoms etc.</pre></div></div><div class="public anchor" id="var-dispose.21"><h3>dispose!</h3><div class="usage"><code>(dispose! x)</code></div><div class="doc"><pre class="plaintext">Stop the result of track! from updating.
-</pre></div></div><div class="public anchor" id="var-flush"><h3>flush</h3><div class="usage"><code>(flush)</code></div><div class="doc"><pre class="plaintext">Render dirty components immediately.
+use Reagent implementation to work with Ratoms etc.</pre></div></div><div class="public anchor" id="var-dispose.21"><h3>dispose!</h3><div class="usage"><code>(dispose! x)</code></div><div class="doc"><pre class="plaintext">Stops a reaction, e.g. the result of track! or run!, from updating.
+
+The reaction stops watching the atoms it derefs, drops its value and
+calls its :on-dispose. A reaction is also disposed automatically when the
+last component or reaction watching it stops derefing it.
+
+A disposed reaction is like a new one: a deref outside a component or
+reaction runs its function again on every deref, and a deref inside one
+starts it again. A disposed track! or run! doesn't start running again by
+itself.</pre></div></div><div class="public anchor" id="var-flush"><h3>flush</h3><div class="usage"><code>(flush)</code></div><div class="doc"><pre class="plaintext">Render dirty components immediately.
 
 Note that this may not work in event handlers, since React.js does
 batching of updates there.</pre></div></div><div class="public anchor" id="var-force-update"><h3>force-update</h3><div class="usage"><code>(force-update this)</code></div><div class="doc"><pre class="plaintext">Force a component to re-render immediately.

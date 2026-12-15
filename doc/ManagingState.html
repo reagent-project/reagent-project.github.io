@@ -182,7 +182,8 @@
 <p><code>make-reaction</code> takes one argument, <code>f</code>, and an optional options map. The options map specifies what happens to <code>f</code>:</p>
 <ul>
 <li><code>auto-run</code> (boolean) specifies whether <code>f</code> runs on change</li>
-<li><code>on-set</code> and <code>on-dispose</code> are run when the reaction is set and unset from the DOM</li>
+<li><code>on-set</code> runs when the reaction is <code>reset!</code>, before its watchers are notified</li>
+<li><code>on-dispose</code> runs when the reaction is disposed (see below)</li>
 <li><code>derefed</code> <strong>TODO unclear</strong></li>
 </ul>
 <p>Reactions are very useful when</p>
@@ -215,6 +216,25 @@ using plain <code>make-reaction</code>:</p>
  <span class="hl-p1">[</span><span class="hl-keyword">:div</span> <span class="hl-string">&quot;Is username and password populated ?&quot;</span> @fields-populated?<span class="hl-p1">]</span><span class="hl-p0">)</span>
 </code></pre>
 <p>Reactions are executed asynchronously, so be sure to call <code>flush</code> if you depend on reaction side effects.</p>
+<h3 id="disposing-reactions">Disposing reactions</h3>
+<p>A reaction stays up to date while components or other reactions deref it
+(or <code>add-watch</code> watches it). When the last of them goes away, the reaction is
+disposed: it stops watching the atoms it derefs, drops its value and calls
+<code>on-dispose</code>. <code>r/dispose!</code> does the same explicitly, e.g. to
+stop a <code>run!</code> or <code>track!</code>.</p>
+<p>A disposed reaction is like a new one, not dead:</p>
+<ul>
+<li>A deref outside a component or reaction (e.g. in an event handler) runs
+its function on every deref, without caching.</li>
+<li>A deref inside a component or reaction starts it again, so a component
+can stop derefing a reaction and deref it again later. <code>on-dispose</code> runs
+again when it is disposed the next time, so it should work when called
+more than once.</li>
+<li>A disposed <code>run!</code> or <code>track!</code> doesn't start running again by itself.</li>
+</ul>
+<p>Disposing a reaction that components or reactions still deref leaves them
+without updates until something derefs it again. Let the reaction be
+disposed when they stop derefing it instead.</p>
 <h2 id="the-track-function">The track function</h2>
 <p><code>reagent.core/track</code> takes a function, and optional arguments for that function, and gives a derefable (i.e &quot;atom-like&quot;) value, containing whatever is returned by that function. If the tracked function depends on a Reagent atom, it is called again whenever that atom changes – just like a Reagent component function. If the value returned by <code>track</code> is used in a component, the component is re-rendered when the value returned by the function changes.</p>
 <p>In other words, <code>@(r/track foo x)</code> gives the same result as <code>(foo x)</code> – but in the first case, foo is only called again when the atom(s) it depends on changes.</p>
@@ -494,4 +514,4 @@ the settled values.</p>
 The trade-off is an extra dependency: <code>z</code> is also re-run when <code>b</code> changes while
 the condition is false and <code>b</code> isn't needed. Usually that is cheap, but keep it
 in mind if the reaction is expensive or <code>b</code> changes often.</p>
-</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ManagingState.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#intro-to-atoms">Intro to atoms</a></li><li class="toc-h3"><a href="#mutating-a-ratom">Mutating a ratom</a></li><li class="toc-h3"><a href="#dereferencing-a-ratom">Dereferencing a ratom</a></li><li class="toc-h3"><a href="#the-effect-of-dereferencing-a-ratom">The effect of dereferencing a ratom</a></li><li class="toc-h3"><a href="#rswap">rswap!</a></li><li class="toc-h2"><a href="#cursors">Cursors</a></li><li class="toc-h3"><a href="#cursors-are-lazy-add-watch-on-a-cursor">Cursors are lazy: add-watch on a cursor</a></li><li class="toc-h3"><a href="#more-general-cursors">More general cursors</a></li><li class="toc-h2"><a href="#reactions">Reactions</a></li><li class="toc-h2"><a href="#the-track-function">The track function</a></li><li class="toc-h3"><a href="#the-track-function">The track! function</a></li><li class="toc-h3"><a href="#watching-a-tracked-value">Watching a tracked value</a></li><li class="toc-h2"><a href="#asynchronous-data">Asynchronous data</a></li><li class="toc-h3"><a href="#re-frame">re-frame</a></li><li class="toc-h3"><a href="#with-plain-reagent-atoms">With plain Reagent atoms</a></li><li class="toc-h3"><a href="#in-components">In components</a></li><li class="toc-h2"><a href="#caveats-of-reactive-derefs">Caveats of reactive derefs</a></li><li class="toc-h3"><a href="#derefs-inside-lazy-sequences">Derefs inside lazy sequences</a></li><li class="toc-h3"><a href="#derefs-in-render-props-functions-react-calls-later">Derefs in render props (functions React calls later)</a></li><li class="toc-h3"><a href="#conditional-derefs-in-reactions">Conditional derefs in reactions</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ManagingState.html"}</script><script src="js/main.js?d105ef" type="text/javascript"></script></body></html>
+</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ManagingState.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#intro-to-atoms">Intro to atoms</a></li><li class="toc-h3"><a href="#mutating-a-ratom">Mutating a ratom</a></li><li class="toc-h3"><a href="#dereferencing-a-ratom">Dereferencing a ratom</a></li><li class="toc-h3"><a href="#the-effect-of-dereferencing-a-ratom">The effect of dereferencing a ratom</a></li><li class="toc-h3"><a href="#rswap">rswap!</a></li><li class="toc-h2"><a href="#cursors">Cursors</a></li><li class="toc-h3"><a href="#cursors-are-lazy-add-watch-on-a-cursor">Cursors are lazy: add-watch on a cursor</a></li><li class="toc-h3"><a href="#more-general-cursors">More general cursors</a></li><li class="toc-h2"><a href="#reactions">Reactions</a></li><li class="toc-h3"><a href="#disposing-reactions">Disposing reactions</a></li><li class="toc-h2"><a href="#the-track-function">The track function</a></li><li class="toc-h3"><a href="#the-track-function">The track! function</a></li><li class="toc-h3"><a href="#watching-a-tracked-value">Watching a tracked value</a></li><li class="toc-h2"><a href="#asynchronous-data">Asynchronous data</a></li><li class="toc-h3"><a href="#re-frame">re-frame</a></li><li class="toc-h3"><a href="#with-plain-reagent-atoms">With plain Reagent atoms</a></li><li class="toc-h3"><a href="#in-components">In components</a></li><li class="toc-h2"><a href="#caveats-of-reactive-derefs">Caveats of reactive derefs</a></li><li class="toc-h3"><a href="#derefs-inside-lazy-sequences">Derefs inside lazy sequences</a></li><li class="toc-h3"><a href="#derefs-in-render-props-functions-react-calls-later">Derefs in render props (functions React calls later)</a></li><li class="toc-h3"><a href="#conditional-derefs-in-reactions">Conditional derefs in reactions</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ManagingState.html"}</script><script src="js/main.js?e693e7" type="text/javascript"></script></body></html>
