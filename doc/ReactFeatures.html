@@ -336,18 +336,33 @@ shows them again with <code>mode=&quot;visible&quot;</code>:</p>
 unmounted, and runs the effects again when they are shown. Reagent
 components follow the same pattern:</p>
 <ul>
-<li>A hidden component doesn't watch ratoms, so ratom changes don't re-render
-it. When it is shown again, it re-renders with the current ratom values.</li>
-<li>Component state is kept: form-2 setup and <code>r/create-class</code>
+<li>
+<p>A hidden component doesn't watch ratoms, so ratom changes don't re-render
+it. When it is shown again, it re-renders with the current ratom values.</p>
+</li>
+<li>
+<p>Component state is kept: form-2 setup and <code>r/create-class</code>
 <code>:get-initial-state</code> don't run again, so ratoms created there (and
-<code>r/state</code>, <code>useState</code>) keep their values.</li>
-<li><code>with-let</code> values are not kept. <code>finally</code> runs when hidden, and the
+<code>r/state</code>, <code>useState</code>) keep their values.</p>
+</li>
+<li>
+<p><code>with-let</code> values are not kept. <code>finally</code> runs when hidden, and the
 bindings are evaluated again when shown, so a ratom created in the bindings
 starts again from its initial value. If the component re-renders while
 hidden (e.g. its parameters change), each render evaluates the bindings and
-runs <code>finally</code> right away, like a render outside a reactive context.</li>
-<li><code>:component-will-unmount</code> runs when hidden and <code>:component-did-mount</code> when
-shown again, like React class components.</li>
+runs <code>finally</code> right away, like a render outside a reactive context.</p>
+<p>This is intended: the bindings and <code>finally</code> are one lifetime, like the
+setup and cleanup of a React effect. Reagent can't know if a hidden
+component will ever be shown again, so the cleanup has to run when it is
+hidden, and then the values it cleaned up can't be used again. This also
+applies to a <code>with-let</code> without <code>finally</code>: reactions in the bindings (e.g.
+<code>reaction</code>, <code>track</code> or a re-frame subscription) are disposed when nothing
+watches them, which runs their <code>:on-dispose</code> cleanup.</p>
+</li>
+<li>
+<p><code>:component-will-unmount</code> runs when hidden and <code>:component-did-mount</code> when
+shown again, like React class components.</p>
+</li>
 </ul>
 <p>For local state that should survive hiding, create the ratom in a form-2
 component instead of <code>with-let</code>:</p>
@@ -368,4 +383,4 @@ component instead of <code>with-let</code>:</p>
 </code></pre>
 <p>In Reagent 2.0.1 and older, components stopped updating from ratom changes
 after their <code>Activity</code> was hidden and shown again.</p>
-</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ReactFeatures.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#fragments">Fragments</a></li><li class="toc-h2"><a href="#context">Context</a></li><li class="toc-h2"><a href="#error-boundaries">Error boundaries</a></li><li class="toc-h2"><a href="#function-components">Function components</a></li><li class="toc-h2"><a href="#hooks">Hooks</a></li><li class="toc-h3"><a href="#pre-10-workaround">Pre 1.0 workaround</a></li><li class="toc-h2"><a href="#portals">Portals</a></li><li class="toc-h2"><a href="#server-side-rendering-ssr">Server-Side Rendering (SSR)</a></li><li class="toc-h2"><a href="#hydrate">Hydrate</a></li><li class="toc-h2"><a href="#component-classes">Component classes</a></li><li class="toc-h2"><a href="#suspense">Suspense</a></li><li class="toc-h2"><a href="#dangerouslysetinnerhtml">DangerouslySetInnerHTML</a></li><li class="toc-h2"><a href="#strictmode">StrictMode</a></li><li class="toc-h2"><a href="#activity">Activity</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ReactFeatures.html"}</script><script src="js/main.js?fc8655" type="text/javascript"></script></body></html>
+</div><p class="edit-link"><a href="https://github.com/reagent-project/reagent/blob/master/doc/ReactFeatures.md">Edit this page on GitHub</a></p></article><footer class="site-footer"><a href="https://github.com/reagent-project/reagent">GitHub</a> · <a href="https://cljdoc.org/d/reagent/reagent/">cljdoc</a> · <a href="https://clojurians.slack.com/messages/reagent/">#reagent on Clojurians Slack</a> · <a href="news/">Archive</a></footer></div><nav class="toc"><div class="toc-title">On this page</div><button aria-expanded="false" class="toc-toggle">On this page</button><ul><li class="toc-h2"><a href="#fragments">Fragments</a></li><li class="toc-h2"><a href="#context">Context</a></li><li class="toc-h2"><a href="#error-boundaries">Error boundaries</a></li><li class="toc-h2"><a href="#function-components">Function components</a></li><li class="toc-h2"><a href="#hooks">Hooks</a></li><li class="toc-h3"><a href="#pre-10-workaround">Pre 1.0 workaround</a></li><li class="toc-h2"><a href="#portals">Portals</a></li><li class="toc-h2"><a href="#server-side-rendering-ssr">Server-Side Rendering (SSR)</a></li><li class="toc-h2"><a href="#hydrate">Hydrate</a></li><li class="toc-h2"><a href="#component-classes">Component classes</a></li><li class="toc-h2"><a href="#suspense">Suspense</a></li><li class="toc-h2"><a href="#dangerouslysetinnerhtml">DangerouslySetInnerHTML</a></li><li class="toc-h2"><a href="#strictmode">StrictMode</a></li><li class="toc-h2"><a href="#activity">Activity</a></li></ul></nav></div></main></div></div></div><script>var pageConfig = {"page-path":"/doc/ReactFeatures.html"}</script><script src="js/main.js?d105ef" type="text/javascript"></script></body></html>
